@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<!--
+  ============================================================================
+  文件：common.xacro
+  作用：可复用的“惯量（inertia）计算宏”。
+
+  为什么必须写对惯量？
+  - URDF 的 <inertial> 决定了 Gazebo 里刚体的质量分布，写 0 或瞎写会导致
+    仿真抖动、翻车、甚至物理引擎报 "mass matrix is not positive definite"。
+  - 这里用解析公式由尺寸和质量自动算出惯量，改尺寸时不用再手算。
+
+  公式（刚体力学基本结论）：
+    长方体   Ixx = m(y²+z²)/12, Iyy = m(x²+z²)/12, Izz = m(x²+y²)/12
+    圆柱体   Ixx = Iyy = m(3r²+h²)/12, Izz = m·r²/2   （圆柱轴沿 link 的 z 轴）
+    球体     Ixx = Iyy = Izz = 2mr²/5
+  ============================================================================
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="box_inertial" params="mass x y z">
+    <inertial>
+      <mass value="${mass}"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="${mass * (y * y + z * z) / 12.0}" ixy="0.0" ixz="0.0"
+               iyy="${mass * (x * x + z * z) / 12.0}" iyz="0.0"
+               izz="${mass * (x * x + y * y) / 12.0}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="cylinder_inertial" params="mass radius length">
+    <inertial>
+      <mass value="${mass}"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="${mass * (3.0 * radius * radius + length * length) / 12.0}" ixy="0.0" ixz="0.0"
+               iyy="${mass * (3.0 * radius * radius + length * length) / 12.0}" iyz="0.0"
+               izz="${mass * radius * radius / 2.0}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="sphere_inertial" params="mass radius">
+    <inertial>
+      <mass value="${mass}"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="${0.4 * mass * radius * radius}" ixy="0.0" ixz="0.0"
+               iyy="${0.4 * mass * radius * radius}" iyz="0.0"
+               izz="${0.4 * mass * radius * radius}"/>
+    </inertial>
+  </xacro:macro>
+
+</robot>

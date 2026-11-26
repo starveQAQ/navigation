@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>nav_bot_description</name>
+  <version>1.0.0</version>
+  <description>
+    nav_bot 差速导航小车的机器人描述包：
+    提供 URDF/Xacro 模型（底盘、驱动轮、万向轮、2D 激光雷达、IMU）、
+    Gazebo Classic 11 的驱动/传感器插件配置，以及不依赖仿真的 RViz 查看 launch。
+  </description>
+  <maintainer email="student@example.com">nav_bot_maintainer</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <!-- 运行期依赖：xacro 展开、robot_state_publisher 发布 TF、joint_state_publisher_gui 观测关节 -->
+  <exec_depend>xacro</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>joint_state_publisher</exec_depend>
+  <exec_depend>joint_state_publisher_gui</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <!-- Gazebo Classic 的 ROS 2 插件（gazebo_ros / gazebo_plugins 都来自 gazebo_ros_pkgs） -->
+  <exec_depend>gazebo_ros</exec_depend>
+  <exec_depend>gazebo_plugins</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

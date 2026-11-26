@@ -1,0 +1,169 @@
+<?xml version="1.0"?>
+<!--
+  ============================================================================
+  文件：gazebo.xacro
+  作用：只在仿真时（use_sim:=true）展开的 Gazebo Classic 11 专用配置，包括
+        1) 接触摩擦 / 材质外观
+        2) 差速驱动插件 libgazebo_ros_diff_drive.so
+        3) 关节状态发布插件 libgazebo_ros_joint_state_publisher.so
+        4) 激光雷达传感器 libgazebo_ros_ray_sensor.so
+        5) IMU 传感器 libgazebo_ros_imu_sensor.so
+
+  注意：这些 <gazebo> 标签在真实机器人上要换成 ros2_control 的硬件接口，
+        所以用 use_sim 开关隔离，RViz 纯可视化时不会加载 Gazebo 插件。
+  ============================================================================
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ==================== 1. 摩擦与外观 ==================== -->
+  <!-- 驱动轮：摩擦系数要大，否则打滑推不动车；万向轮：摩擦接近 0，模拟“滑动支撑” -->
+  <gazebo reference="left_wheel_link">
+    <mu1>1.2</mu1>
+    <mu2>1.2</mu2>
+    <material>Gazebo/Black</material>
+  </gazebo>
+  <gazebo reference="right_wheel_link">
+    <mu1>1.2</mu1>
+    <mu2>1.2</mu2>
+    <material>Gazebo/Black</material>
+  </gazebo>
+  <gazebo reference="front_caster_link">
+    <mu1>0.005</mu1>
+    <mu2>0.005</mu2>
+    <material>Gazebo/Grey</material>
+  </gazebo>
+  <gazebo reference="rear_caster_link">
+    <mu1>0.005</mu1>
+    <mu2>0.005</mu2>
+    <material>Gazebo/Grey</material>
+  </gazebo>
+  <gazebo reference="base_link">
+    <material>Gazebo/Blue</material>
+  </gazebo>
+  <gazebo reference="lidar_link">
+    <material>Gazebo/Red</material>
+  </gazebo>
+
+  <!-- ==================== 2. 差速驱动插件 ==================== -->
+  <!--
+    该插件负责：
+      - 订阅 /cmd_vel，把线速度/角速度换算成左右轮目标转速
+      - 积分轮速得到里程计 /odom
+      - 发布 odom -> base_footprint 的 TF（地图坐标系以下是 AMCL/SLAM 的事）
+    参数含义见 docs/04_Gazebo仿真环境.md
+  -->
+  <gazebo>
+    <plugin name="diff_drive_controller" filename="libgazebo_ros_diff_drive.so">
+      <ros>
+        <namespace>/</namespace>
+      </ros>
+
+      <!-- 控制周期：30Hz 足够，太低会让速度跟踪一顿一顿 -->
+      <update_rate>30</update_rate>
+
+      <!-- 驱动关节名，必须与 chassis.xacro 里的 joint 名完全一致 -->
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+
+      <!-- 运动学参数：轴距、轮径，必须与模型尺寸一致，否则里程计不准 -->
+      <wheel_separation>${wheel_separation}</wheel_separation>
+      <wheel_diameter>${2.0 * wheel_radius}</wheel_diameter>
+
+      <!-- 力矩与加速度限幅：防止起步打滑、急停翻车 -->
+      <max_wheel_torque>20.0</max_wheel_torque>
+      <max_wheel_acceleration>3.0</max_wheel_acceleration>
+
+      <!-- 坐标系列 -->
+      <odometry_frame>odom</odometry_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+
+      <!-- 0 = 用轮式编码器积分（有累积误差，更接近真实车）
+           1 = 直接用 Gazebo 世界真值（零误差，方便先验证导航链路）
+
+           本项目默认用 1（世界真值），原因见 docs/09_Bug记录与排错.md 的 Bug #2：
+           在仿真里反复卡墙/原地转圈时，插件是“直接给关节设速度”的，
+           轮子会打滑空转，编码器里程计能累积出几米的误差（实测 5 分钟漂了 7.8 m），
+           AMCL 跟着漂移后 DWB 局部规划器开始报
+           “None of the points of the global plan were in the local costmap”。
+           真实机器人当然只能用 0，这正是必须用 SLAM/AMCL 校正的原因。 -->
+      <odometry_source>1</odometry_source>
+
+      <publish_odom>true</publish_odom>
+      <publish_odom_tf>true</publish_odom_tf>
+      <!-- 轮子 TF 交给 robot_state_publisher 用 /joint_states 去发，避免重复发布 -->
+      <publish_wheel_tf>false</publish_wheel_tf>
+    </plugin>
+  </gazebo>
+
+  <!-- ==================== 3. 关节状态发布 ==================== -->
+  <!-- 把 Gazebo 里轮子的真实转角发布成 /joint_states，RViz 里轮子才会转 -->
+  <gazebo>
+    <plugin name="joint_state_publisher" filename="libgazebo_ros_joint_state_publisher.so">
+      <ros>
+        <namespace>/</namespace>
+        <remapping>~/out:=joint_states</remapping>
+      </ros>
+      <update_rate>30</update_rate>
+      <joint_name>left_wheel_joint</joint_name>
+      <joint_name>right_wheel_joint</joint_name>
+    </plugin>
+  </gazebo>
+
+  <!-- ==================== 4. 2D 激光雷达 ==================== -->
+  <!--
+    360 线、10Hz、量程 0.10~8.0 m，带高斯噪声模拟真实雷达。
+    <frame_name> 必须等于 lidar_link，否则 /scan 的 frame_id 与实际 TF 不一致。
+  -->
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="ray">
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <update_rate>10</update_rate>
+      <ray>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159265</min_angle>
+            <max_angle>3.14159265</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.10</min>
+          <max>8.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </ray>
+      <plugin name="lidar_controller" filename="libgazebo_ros_ray_sensor.so">
+        <ros>
+          <namespace>/</namespace>
+          <remapping>~/out:=scan</remapping>
+        </ros>
+        <output_type>sensor_msgs/LaserScan</output_type>
+        <frame_name>lidar_link</frame_name>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+  <!-- ==================== 5. IMU ==================== -->
+  <!-- initial_orientation_as_reference=false：输出相对世界坐标的姿态，而不是相对开机姿态 -->
+  <gazebo reference="imu_link">
+    <sensor name="imu_sensor" type="imu">
+      <always_on>true</always_on>
+      <update_rate>100</update_rate>
+      <plugin name="imu_plugin" filename="libgazebo_ros_imu_sensor.so">
+        <ros>
+          <namespace>/</namespace>
+          <remapping>~/out:=imu</remapping>
+        </ros>
+        <initial_orientation_as_reference>false</initial_orientation_as_reference>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+</robot>

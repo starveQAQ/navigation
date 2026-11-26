@@ -1,0 +1,65 @@
+<?xml version="1.0"?>
+<!--
+  ============================================================================
+  文件：sensors.xacro
+  作用：定义传感器安装位置（lidar_link、imu_link）及其与 base_link 的固定关节。
+
+  要点：
+  1. 传感器 link 的坐标系原点就是传感器数据所在的参考系。
+     Gazebo 插件里的 <frame_name>lidar_link</frame_name> 必须和这里的 link 名一致，
+     否则 /scan 的 frame_id 对不上 TF 树，Nav2 会直接报
+     "Could not transform from [lidar_link] to [base_footprint]"。
+  2. 雷达装得越高，越不容易被自身轮子/地面挡住；本车雷达水平扫描平面在 z=0.225 m。
+  ============================================================================
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ================= 2D 激光雷达 ================= -->
+  <link name="lidar_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="${lidar_radius}" length="${lidar_height}"/>
+      </geometry>
+      <material name="lidar_red"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="${lidar_radius}" length="${lidar_height}"/>
+      </geometry>
+    </collision>
+    <xacro:cylinder_inertial mass="${lidar_mass}" radius="${lidar_radius}" length="${lidar_height}"/>
+  </link>
+
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0 0 ${lidar_bottom_z + lidar_height / 2.0 - base_link_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ================= IMU（惯性测量单元） ================= -->
+  <link name="imu_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.03 0.03 0.01"/>
+      </geometry>
+      <material name="imu_green"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.03 0.03 0.01"/>
+      </geometry>
+    </collision>
+    <xacro:box_inertial mass="${imu_mass}" x="0.03" y="0.03" z="0.01"/>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0 0 ${imu_z - base_link_z}" rpy="0 0 0"/>
+  </joint>
+
+</robot>

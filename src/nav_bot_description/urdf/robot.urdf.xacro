@@ -1,0 +1,79 @@
+<?xml version="1.0"?>
+<!--
+  ============================================================================
+  文件：robot.urdf.xacro
+  作用：nav_bot 的“总装入口”，负责
+        1) 声明可开关的 xacro 参数（use_sim）
+        2) 定义所有尺寸/质量/颜色等物理参数（单一数据源，改这里就能换车型）
+        3) 依次 include 各个子文件，拼出完整机器人
+
+  用法（命令行自测）：
+    xacro src/nav_bot_description/urdf/robot.urdf.xacro > /tmp/nav_bot.urdf
+    check_urdf /tmp/nav_bot.urdf
+
+  尺寸一览（与 Gazebo 世界、Nav2 参数里的 footprint 必须一致）：
+    车体 0.42 x 0.32 x 0.14 m，质量 3.0 kg
+    驱动轮半径 0.06 m，轮距 0.36 m
+    雷达扫描平面高度 0.225 m
+  ============================================================================
+-->
+<robot name="nav_bot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ========== 0. 外部开关 ========== -->
+  <!-- use_sim=true 时加载 Gazebo 插件；false 时只做 RViz 可视化 -->
+  <xacro:arg name="use_sim" default="true"/>
+  <xacro:property name="use_sim" value="$(arg use_sim)"/>
+  <xacro:property name="PI" value="3.141592653589793"/>
+
+  <!-- ========== 1. 车体尺寸与质量 ========== -->
+  <xacro:property name="base_len" value="0.42"/>
+  <xacro:property name="base_width" value="0.32"/>
+  <xacro:property name="base_height" value="0.14"/>
+  <xacro:property name="base_mass" value="3.0"/>
+
+  <!-- 驱动轮 -->
+  <xacro:property name="wheel_radius" value="0.06"/>
+  <xacro:property name="wheel_width" value="0.03"/>
+  <xacro:property name="wheel_mass" value="0.25"/>
+  <xacro:property name="wheel_separation" value="0.36"/>
+  <xacro:property name="wheel_offset_x" value="0.0"/>
+
+  <!-- 万向轮（前、后各一个，低摩擦球模拟） -->
+  <xacro:property name="caster_radius" value="0.025"/>
+  <xacro:property name="caster_mass" value="0.05"/>
+  <xacro:property name="caster_offset_x" value="0.15"/>
+
+  <!-- 激光雷达 -->
+  <xacro:property name="lidar_radius" value="0.04"/>
+  <xacro:property name="lidar_height" value="0.05"/>
+  <xacro:property name="lidar_mass" value="0.12"/>
+
+  <!-- IMU -->
+  <xacro:property name="imu_mass" value="0.01"/>
+
+  <!-- ========== 2. 由尺寸推导出来的关键坐标 ========== -->
+  <!-- 轮轴离地高度 = 轮半径；车体中心 = 轮轴 + 半个车体高 -->
+  <xacro:property name="base_link_z" value="${wheel_radius + base_height / 2.0}"/>
+  <!-- 雷达底面刚好贴在车体顶面 -->
+  <xacro:property name="lidar_bottom_z" value="${base_link_z + base_height / 2.0}"/>
+  <!-- IMU 藏在车体内部 -->
+  <xacro:property name="imu_z" value="${base_link_z + 0.03}"/>
+
+  <!-- ========== 3. 材质颜色 ========== -->
+  <!-- 名字会在各个 link 的 <visual><material name="..."> 里被引用 -->
+  <material name="body_blue"><color rgba="0.12 0.35 0.72 1.0"/></material>
+  <material name="wheel_black"><color rgba="0.05 0.05 0.05 1.0"/></material>
+  <material name="caster_grey"><color rgba="0.60 0.60 0.60 1.0"/></material>
+  <material name="lidar_red"><color rgba="0.85 0.10 0.10 1.0"/></material>
+  <material name="imu_green"><color rgba="0.10 0.65 0.25 1.0"/></material>
+
+  <!-- ========== 4. 组装 ========== -->
+  <xacro:include filename="$(find nav_bot_description)/urdf/common.xacro"/>
+  <xacro:include filename="$(find nav_bot_description)/urdf/chassis.xacro"/>
+  <xacro:include filename="$(find nav_bot_description)/urdf/sensors.xacro"/>
+
+  <xacro:if value="${use_sim}">
+    <xacro:include filename="$(find nav_bot_description)/urdf/gazebo.xacro"/>
+  </xacro:if>
+
+</robot>

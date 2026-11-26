@@ -1,0 +1,122 @@
+<?xml version="1.0"?>
+<!--
+  ============================================================================
+  文件：chassis.xacro
+  作用：定义“车体 + 两个驱动轮 + 前后两个万向轮”这一组 link / joint。
+
+  坐标系约定（REP-103 标准）：
+    x 轴朝前、y 轴朝左、z 轴朝上。
+    base_footprint：投影到地面的机器人中心点（z=0），2D 导航的“车体基准”。
+    base_link     ：车体几何中心，比 base_footprint 高 base_link_z。
+
+  TF 关系：
+    base_footprint ==(base_joint, fixed)==> base_link ==(轮子关节)==> 轮子 link
+    （XML 注释里不能出现两个连续的减号，所以这里用 == 表示箭头）
+  ============================================================================
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ================= 驱动轮宏 ================= -->
+  <!-- name: left/right；y_offset: 轮子中心在 base_link 下的 y 坐标 -->
+  <xacro:macro name="drive_wheel" params="name y_offset">
+    <link name="${name}_wheel_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+        <material name="wheel_black"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+      </collision>
+      <xacro:cylinder_inertial mass="${wheel_mass}" radius="${wheel_radius}" length="${wheel_width}"/>
+    </link>
+
+    <joint name="${name}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${name}_wheel_link"/>
+      <!--
+        【关键：轮子转轴必须绕车体的 y 轴，否则轮子会像“转盘”一样打滑，车根本走不动】
+
+        URDF 里 <axis> 是写在「关节坐标系（也就是子 link 坐标系）」里的，
+        而子坐标系已经被 origin 的 rpy 旋转过了，所以：
+          rpy = 绕 x 轴 -90°  =>  子坐标系的 z 轴 = 父坐标系的 +y 轴（轮子轴向）
+          axis = (0 0 1)      =>  转轴 = 子坐标系 z 轴 = 父坐标系 +y 轴 ✓
+        并且 cylinder 几何体默认也沿 z 轴，正好和轮轴重合。
+
+        踩过的坑：一开始写成 rpy=+90° + axis=(0 1 0)，结果转轴被转到了竖直方向，
+        Gazebo 里轮子空转、车几乎不动（详见 docs/09_Bug记录与排错.md 的 Bug #3）。
+        关节 origin 的 z = 轮子半径 - base_link 高度：让轮子最低点正好落在地面 z=0。
+      -->
+      <origin xyz="${wheel_offset_x} ${y_offset} ${wheel_radius - base_link_z}" rpy="${-PI / 2.0} 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit effort="20.0" velocity="40.0"/>
+      <dynamics damping="0.05" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- ================= 万向轮（用低摩擦小球模拟） ================= -->
+  <xacro:macro name="caster_wheel" params="name x_offset">
+    <link name="${name}_caster_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <sphere radius="${caster_radius}"/>
+        </geometry>
+        <material name="caster_grey"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <sphere radius="${caster_radius}"/>
+        </geometry>
+      </collision>
+      <xacro:sphere_inertial mass="${caster_mass}" radius="${caster_radius}"/>
+    </link>
+
+    <joint name="${name}_caster_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_caster_link"/>
+      <origin xyz="${x_offset} 0 ${caster_radius - base_link_z}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- ================= 车体本体 ================= -->
+  <!-- base_footprint 只是坐标系原点，没有几何体，所以不写 visual / collision / inertial -->
+  <link name="base_footprint"/>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${base_len} ${base_width} ${base_height}"/>
+      </geometry>
+      <material name="body_blue"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${base_len} ${base_width} ${base_height}"/>
+      </geometry>
+    </collision>
+    <xacro:box_inertial mass="${base_mass}" x="${base_len}" y="${base_width}" z="${base_height}"/>
+  </link>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${base_link_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 左轮在 +y（REP-103：左边是 +y），右轮在 -y -->
+  <xacro:drive_wheel name="left" y_offset="${wheel_separation / 2.0}"/>
+  <xacro:drive_wheel name="right" y_offset="${-wheel_separation / 2.0}"/>
+
+  <xacro:caster_wheel name="front" x_offset="${caster_offset_x}"/>
+  <xacro:caster_wheel name="rear" x_offset="${-caster_offset_x}"/>
+
+</robot>
