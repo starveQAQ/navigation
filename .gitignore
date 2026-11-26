@@ -1,0 +1,29 @@
+# 构建产物（colcon 生成，不要提交）
+build/
+install/
+log/
+
+# ROS 2 运行时产物
+*.pyc
+__pycache__/
+*.egg-info/
+.ros/
+rosbag2_*/
+*.db3
+*.mcap
+
+# 编辑器 / IDE
+.vscode/
+.idea/
+*.swp
+*~
+
+# 操作系统垃圾文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 临时文件
+*.log
+*.tmp
+/tmp/
