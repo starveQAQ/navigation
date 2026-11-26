@@ -1,0 +1,87 @@
+# ============================================================================
+# slam_toolbox 在线异步建图参数（ROS 2 Humble）
+#
+# 参数作用速查（考核会问“为什么地图不干净/有重影”）：
+#   resolution              : 地图分辨率，0.05 m/格
+#   minimum_travel_distance : 走多远才插入一帧（太小 -> 帧太多、地图重影）
+#   minimum_travel_heading  : 转多少才插入一帧
+#   minimum_time_interval   : 两帧最短时间间隔（限流，防止 CPU 打满）
+#   use_scan_matching       : 用扫描匹配修正位姿（关掉地图会明显歪）
+#   do_loop_closing         : 回环检测（走回起点附近时把闭环拉直）
+#   max_laser_range         : 参与建图的激光最大距离，太大会把远处噪声画进去
+#   transform_publish_period: map->odom TF 发布周期，必须小于 0.1s 左右
+# ============================================================================
+slam_toolbox:
+  ros__parameters:
+    use_sim_time: true
+
+    # ---- 求解器：Ceres 是默认且最稳的选择
+    solver_plugin: solver_plugins::CeresSolver
+    ceres_linear_solver: SPARSE_NORMAL_CHOLESKY
+    ceres_preconditioner: SCHUR_JACOBI
+    ceres_trust_strategy: LEVENBERG_MARQUARDT
+    ceres_dogleg_type: TRADITIONAL_DOGLEG
+    ceres_loss_function: None
+
+    # ---- 坐标系与输入
+    odom_frame: odom
+    map_frame: map
+    base_frame: base_footprint
+    scan_topic: /scan
+    use_map_saver: true
+
+    # ---- 模式：mapping=建图；localization=在已有地图上定位（本项目用 AMCL 做定位）
+    mode: mapping
+
+    # ---- 通用
+    debug_logging: false
+    throttle_scans: 1
+    transform_publish_period: 0.02
+    map_update_interval: 2.0
+    resolution: 0.05
+    restamp_tf: false
+    min_laser_range: 0.10
+    max_laser_range: 8.0
+    minimum_time_interval: 0.3
+    transform_timeout: 0.3
+    tf_buffer_duration: 30.0
+    stack_size_to_use: 40000000
+    enable_interactive_mode: true
+
+    # ---- 建图核心参数
+    use_scan_matching: true
+    use_scan_barycenter: true
+    minimum_travel_distance: 0.4
+    minimum_travel_heading: 0.35
+    scan_buffer_size: 10
+    scan_buffer_maximum_scan_distance: 10.0
+    link_match_minimum_response_fine: 0.1
+    link_scan_maximum_distance: 1.5
+    loop_search_maximum_distance: 3.0
+    do_loop_closing: true
+    loop_match_minimum_chain_size: 10
+    loop_match_maximum_variance_coarse: 3.0
+    loop_match_minimum_response_coarse: 0.35
+    loop_match_minimum_response_fine: 0.45
+
+    # ---- 相关性搜索（扫描匹配的搜索窗口，重影多时可适当加大）
+    correlation_search_space_dimension: 0.5
+    correlation_search_space_resolution: 0.01
+    correlation_search_space_smear_deviation: 0.1
+
+    # ---- 回环检测的搜索窗口
+    loop_search_space_dimension: 8.0
+    loop_search_space_resolution: 0.05
+    loop_search_space_smear_deviation: 0.03
+
+    # ---- 扫描匹配惩罚项
+    distance_variance_penalty: 0.5
+    angle_variance_penalty: 1.0
+    fine_search_angle_offset: 0.00349
+    coarse_search_angle_offset: 0.349
+    coarse_angle_resolution: 0.0349
+    minimum_angle_penalty: 0.9
+    minimum_distance_penalty: 0.5
+    use_response_expansion: true
+    min_pass_through: 2
+    occupancy_threshold: 0.1

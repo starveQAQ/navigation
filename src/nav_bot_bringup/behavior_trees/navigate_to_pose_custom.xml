@@ -1,0 +1,68 @@
+<!--
+  ============================================================================
+  自定义行为树：navigate_to_pose_custom.xml
+  ============================================================================
+  这是一份“改装过”的 Nav2 行为树，用于考核加分项（行为树修改）与答辩讲解。
+
+  与官方 navigate_to_pose_w_replanning_and_recovery.xml 的差异（共 4 处）：
+    1) 顶层 RecoveryNode 重试次数： 6  ->  8
+       —— 场景里门洞窄、静态障碍多，偶尔需要更多次恢复尝试才能脱困。
+    2) RateController 重规划频率： 1.0 Hz -> 0.5 Hz
+       —— 全局路径不必每秒重算，减半可明显降低 CPU 占用，
+          同时减少“路径来回抖动”的现象（代价是响应变慢一点）。
+    3) 恢复行为加入 Wait 2s（并且放在 Spin 之前）
+       —— 动态障碍物横穿时，“原地等 2 秒”往往比“原地转圈”更有效，
+          因为障碍物很快就会离开，等它走了再规划一次就通了。
+    4) 后退距离 0.30 m -> 0.25 m，后退速度保持 0.05 m/s
+       —— 房间空间小，后退距离缩短以免撞到后方墙体。
+
+  如何启用：
+    ros2 launch nav_bot_bringup bringup.launch.py use_custom_bt:=true
+    （bringup.launch.py 默认就是 true）
+
+  如何验证真的加载了自定义行为树：
+    ros2 param get /bt_navigator default_nav_to_pose_bt_xml
+    # 应该打印 .../share/nav_bot_bringup/behavior_trees/navigate_to_pose_custom.xml
+  ============================================================================
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="8" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <!-- 每 2 秒才重新规划一次全局路径 -->
+        <RateController hz="0.5">
+          <RecoveryNode number_of_retries="1" name="ComputePathToPose">
+            <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Context"
+                                service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </RateController>
+
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath"/>
+          <ClearEntireCostmap name="ClearLocalCostmap-Context"
+                              service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated/>
+        <RoundRobin name="RecoveryActions">
+          <!-- 0. 先清代价地图：动态障碍离开后残留的障碍点常靠这一步清掉 -->
+          <Sequence name="ClearingActions">
+            <ClearEntireCostmap name="ClearLocalCostmap-Subtree"
+                                service_name="local_costmap/clear_entirely_local_costmap"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Subtree"
+                                service_name="global_costmap/clear_entirely_global_costmap"/>
+          </Sequence>
+          <!-- 1. 原地等 2 秒（针对动态障碍） -->
+          <Wait wait_duration="2"/>
+          <!-- 2. 原地转一圈换视角，重新观测 -->
+          <Spin spin_dist="1.57"/>
+          <!-- 3. 小幅后退脱困 -->
+          <BackUp backup_dist="0.25" backup_speed="0.05"/>
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

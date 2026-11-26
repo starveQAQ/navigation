@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>nav_bot_bringup</name>
+  <version>1.0.0</version>
+  <description>
+    导航总启动包（一键 bringup）：
+      - launch/bringup.launch.py   ：一条命令拉起 仿真 + 机器人 + (SLAM | AMCL+Nav2) + RViz
+      - launch/navigation.launch.py：AMCL 定位 + Nav2 全部服务节点
+      - launch/mapping.launch.py   ：slam_toolbox 建图
+      - config/nav2_params.yaml    ：Nav2 全量参数（考核重点）
+      - config/slam_toolbox_params.yaml
+      - maps/                      ：先验地图（pgm + yaml）
+      - behavior_trees/            ：自定义行为树
+      - rviz/                      ：RViz2 配置
+  </description>
+  <maintainer email="student@example.com">nav_bot_maintainer</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>nav_bot_description</exec_depend>
+  <exec_depend>nav_bot_gazebo</exec_depend>
+  <exec_depend>nav_bot_patrol</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>nav2_common</exec_depend>
+  <exec_depend>navigation2</exec_depend>
+  <exec_depend>nav2_map_server</exec_depend>
+  <exec_depend>nav2_amcl</exec_depend>
+  <exec_depend>nav2_bt_navigator</exec_depend>
+  <exec_depend>nav2_controller</exec_depend>
+  <exec_depend>nav2_planner</exec_depend>
+  <exec_depend>nav2_smoother</exec_depend>
+  <exec_depend>nav2_behaviors</exec_depend>
+  <exec_depend>nav2_waypoint_follower</exec_depend>
+  <exec_depend>nav2_velocity_smoother</exec_depend>
+  <exec_depend>nav2_lifecycle_manager</exec_depend>
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
