@@ -1,0 +1,20 @@
+# ============================================================================
+# 动态障碍物驱动参数
+#
+# 与 worlds/nav_demo.world 里 dynamic_obstacle 模型的初始位姿保持一致：
+#   世界文件中初始位置 (2.6, -3.0, 0.3)，正好是下面这条往返线段的起点。
+#   线段：x 从 2.6 到 5.2，y 固定 -3.0，模型中心高 0.3 m。
+# ============================================================================
+dynamic_obstacle_driver:
+  ros__parameters:
+    use_sim_time: true
+
+    entity_name: dynamic_obstacle
+    axis: x               # 'x' 或 'y'
+    start: 2.6            # 起点
+    end: 5.2              # 终点
+    fixed_value: -3.0     # 另一轴固定坐标
+    z: 0.3                # 模型中心高度
+    speed: 0.35           # m/s，比小车最大速度(0.35)略慢，便于观察避让
+    publish_rate: 20.0    # Hz
+    enabled: true
