@@ -1,4 +1,4 @@
-# nav_bot —— ROS 2 Humble + Gazebo Classic 11 导航作业
+# nav_bot —— ROS 2 Humble + Gazebo Classic 11 导航作业(完全由deepseekV4.1Flash完成)
 
 > 本项目是「26 秋导航考核项目」的完整作业本体：差速小车建模 + Gazebo 仿真 + SLAM 建图 + Nav2 自主导航 + 多点巡检 + 动态避障。
 > 一条命令启动：`ros2 launch nav_bot_bringup bringup.launch.py`
